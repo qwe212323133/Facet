@@ -3,7 +3,7 @@
 # 在 Facet 仓库根目录运行：python3 facet_patch.py
 # 只做源码三处补丁（PR #125）；ARCHS 由 CI workflow 直接以 arm64e 编译。
 # 幂等：重复运行时若补丁已在位则跳过，不报错。
-# 触发标记 v1
+# 触发标记 v2
 import os, sys
 
 ROOT = os.getcwd()
