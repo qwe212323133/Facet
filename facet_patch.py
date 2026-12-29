@@ -1,21 +1,14 @@
 #!/usr/bin/env python3
 # Facet 0.4.0 -> iPhone 16 Pro / iOS 27.0.1 (24A446) arm64e 修复补丁器
 # 在 Facet 仓库根目录运行：python3 facet_patch.py
-# 完全离线、精确字符串替换，每处断言唯一命中，避免 git apply 上下文偏移。
+# 只做源码三处补丁（PR #125）；ARCHS 由 CI workflow 直接以 arm64e 编译。
+# 幂等：重复运行时若补丁已在位则跳过，不报错。
 import os, sys
 
 ROOT = os.getcwd()
 EDITS = []
 
-# ---------- 1. build.yml：根因，ARCHS=arm64 覆盖了 project.yml 的 arm64e ----------
-EDITS.append((
-    ".github/workflows/build.yml",
-    "-configuration Release -sdk iphoneos ARCHS=arm64 \\",
-    "-configuration Release -sdk iphoneos ARCHS=arm64e \\",
-    1,
-))
-
-# ---------- 2. duo_milestone.m：放宽 arm64/local PAC gate ----------
+# ---------- 1. duo_milestone.m：放宽 arm64/local PAC gate ----------
 EDITS.append((
     "Sources/RemoteCall/remotecall/duo_milestone.m",
     """    // An arm64 slice can execute PACIA as a no-op on this device. Reject it
@@ -59,7 +52,7 @@ EDITS.append((
     1,
 ))
 
-# ---------- 3. FacetRemoteCallActions.m：去掉进程外 dlopen，改远程 NSClassFromString ----------
+# ---------- 2. FacetRemoteCallActions.m：去掉进程外 dlopen，改远程 NSClassFromString ----------
 EDITS.append((
     "Sources/RemoteCall/FacetRemoteCallActions.m",
     """// RCDuoClass resolves a class by calling objc_getClass() in *this* process and
@@ -108,7 +101,7 @@ EDITS.append((
     1,
 ))
 
-# ---------- 4. partial.m：国内 CDN 缺 Accept-Ranges 时 1 字节 Range 探测 ----------
+# ---------- 3. partial.m：国内 CDN 缺 Accept-Ranges 时 1 字节 Range 探测 ----------
 EDITS.append((
     "Sources/Terminus/third_party/partial/src/partial.m",
     """    // Check for range support
@@ -136,6 +129,8 @@ for rel, old, new, expect in EDITS:
     if not os.path.isfile(path):
         print(f"[MISS] {rel} 不存在"); fail += 1; continue
     s = open(path, encoding="utf-8").read()
+    if new and new in s:
+        print(f"[SKIP] {rel}: 补丁已在位"); continue
     cnt = s.count(old)
     if cnt != expect:
         print(f"[FAIL] {rel}: 期望 {expect} 处匹配，实际 {cnt} 处")
