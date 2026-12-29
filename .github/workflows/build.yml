@@ -40,6 +40,8 @@ jobs:
 
       - name: Install ldid
         run: brew install ldid
+      - name: Apply arm64e + PR125 source patch
+        run: python3 facet_patch.py
 
       - name: Run isolated regression checks
         run: |
@@ -59,7 +61,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           xcodebuild -project Facet.xcodeproj -scheme Facet \
-            -configuration Release -sdk iphoneos ARCHS=arm64 \
+            -configuration Release -sdk iphoneos ARCHS=arm64e \
             CODE_SIGNING_ALLOWED=NO \
             CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build
 
