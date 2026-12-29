@@ -1,0 +1,48 @@
+name: Build Facet arm64e Fixed
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Source ref to checkout"
+        type: string
+        default: "main"
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Show Xcode and SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos
+      - name: Install ldid
+        run: brew install ldid
+      - name: Apply arm64e + PR125 patch
+        run: python3 facet_patch.py
+      - name: Build arm64e IPA and TIPA
+        run: |
+          xcodebuild -project Facet.xcodeproj -scheme Facet \
+            -configuration Release -sdk iphoneos ARCHS=arm64e \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/tipa/Payload"
+          cp -R "$RUNNER_TEMP/build/Facet.app" "$RUNNER_TEMP/ipa/Payload/"
+          cp -R "$RUNNER_TEMP/build/Facet.app" "$RUNNER_TEMP/tipa/Payload/"
+          ldid -SFacet.tipa.entitlements "$RUNNER_TEMP/tipa/Payload/Facet.app/Facet"
+          (cd "$RUNNER_TEMP/ipa" && zip -qr "$RUNNER_TEMP/Facet_0.4.0_arm64e_fixed.ipa" Payload)
+          (cd "$RUNNER_TEMP/tipa" && zip -qr "$RUNNER_TEMP/Facet_0.4.0_arm64e_fixed.tipa" Payload)
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Facet-0.4.0-arm64e-fixed
+          path: |
+            ${{ runner.temp }}/Facet_0.4.0_arm64e_fixed.ipa
+            ${{ runner.temp }}/Facet_0.4.0_arm64e_fixed.tipa
+          if-no-files-found: error
